@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 from ray_ps.event_log import EventFormatError, EventLog
-from ray_ps.metrics import analyze
+from ray_ps.metrics import analyze, write_verification
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -190,6 +190,45 @@ class RecoveryMetricsTests(unittest.TestCase):
         second = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(second.returncode, 2)
         self.assertEqual(output.read_bytes(), report_bytes)
+
+    def test_checker_helper_binds_results_without_changing_failures(self):
+        output = self.events.parent / "generated-checks.json"
+        self.checks["checks"][0]["passed"] = False
+        self.checks["checks"][0]["diagnostics"] = {"error": "wrong momentum"}
+        report = write_verification(self.events, output, checker="unit-test",
+                                    checks=self.checks["checks"])
+        self.assertEqual(report["events_sha256"], hashlib.sha256(self.events.read_bytes()).hexdigest())
+        self.assertEqual(report["checks"][0]["diagnostics"]["error"], "wrong momentum")
+        self.assertEqual(analyze(self.events, output)["status"], "verification_failed")
+        with self.assertRaises(FileExistsError):
+            write_verification(self.events, output, checker="unit-test", checks=[])
+
+    def test_checker_helper_rejects_mismatched_state(self):
+        output = self.events.parent / "generated-checks.json"
+        self.checks["checks"][0]["state_ref"] = "another-state.pt"
+        with self.assertRaises(EventFormatError):
+            write_verification(self.events, output, checker="unit-test", checks=self.checks["checks"])
+        self.assertFalse(output.exists())
+
+    def test_checker_helper_requires_finished_journal(self):
+        self.rows.pop()
+        self.write()
+        with self.assertRaises(EventFormatError):
+            write_verification(self.events, self.events.parent / "generated-checks.json",
+                               checker="unit-test", checks=self.checks["checks"])
+
+    def test_no_fault_has_no_recovery_but_still_reports_a_failed_run(self):
+        self.rows = [self.rows[index] for index in (0, 1, 9, 10, 11, 12)]
+        for seq, row in enumerate(self.rows):
+            row["seq"] = seq
+        self.write()
+        self.assertEqual(analyze(self.events)["reason"], "no_crash_requested")
+        self.rows[-1]["outcome"] = "timeout"
+        self.write()
+        result = analyze(self.events)
+        self.assertEqual(result["status"], "run_failed")
+        self.assertEqual(result["reason"], "timeout")
+        self.assertIsNone(result["recovery_ms"])
 
 
 class EventWriterTests(unittest.TestCase):

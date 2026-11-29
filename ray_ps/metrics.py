@@ -104,7 +104,7 @@ def read_checks(verification, rows, events_sha256):
     return by_seq
 
 
-def analyze(events_path, verification_path=None):
+def load_journal(events_path):
     raw = Path(events_path).read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     try:
@@ -112,6 +112,30 @@ def analyze(events_path, verification_path=None):
         if any(not isinstance(row, dict) for row in rows):
             raise EventFormatError("Each event must be an object")
         fault = validate_journal(rows)
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise EventFormatError(f"Invalid JSON/UTF-8: {error}") from error
+    return rows, digest, fault
+
+
+def write_verification(events_path, output_path, *, checker, checks):
+    """Package actual checker results; this function does not check model state."""
+    rows, digest, _ = load_journal(events_path)
+    if rows[-1]["event"] != "run_finished":
+        raise EventFormatError("Finish the event journal before binding verification")
+    report = {"schema_version": 1, "run_id": rows[0]["run_id"],
+              "events_sha256": digest, "checker": checker, "checks": list(checks)}
+    read_checks(report, rows, digest)
+    encoded = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("x", encoding="utf-8") as output:
+        output.write(encoded)
+    return report
+
+
+def analyze(events_path, verification_path=None):
+    rows, digest, fault = load_journal(events_path)
+    try:
         verification = (json.loads(Path(verification_path).read_text(encoding="utf-8"))
                         if verification_path else None)
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
@@ -134,10 +158,7 @@ def analyze(events_path, verification_path=None):
         "unverified_confirmations": counts["step_confirmed"] - len(checks),
         "scope": "Recovery timing only; measured is not a verdict on the full experiment",
     }
-    if fault is None:
-        result["reason"] = "no_crash_requested"
-        return result
-    after = rows[fault["seq"] + 1:]
+    after = rows[fault["seq"] + 1:] if fault else []
     ready = next((row for row in after if row["event"] == "actor_ready"), None)
     if ready:
         result["actor_ready_ms"] = (ready["ts_ns"] - fault["ts_ns"]) / 1_000_000
@@ -149,6 +170,9 @@ def analyze(events_path, verification_path=None):
         return result
     if any(passed is False for passed in checks.values()):
         result.update(status="verification_failed", reason="independent_check_failed")
+        return result
+    if fault is None:
+        result["reason"] = "no_crash_requested"
         return result
     candidates = [row for row in after if row["event"] == "step_confirmed"]
     if not candidates:

@@ -92,11 +92,12 @@ class EventLog:
                  data_kind="observed"):
         self.path = Path(path)
         self.run_id, self.clock_id = run_id, uuid.uuid4().hex
+        self.source_ids = list(source_ids)
         self.clock, self.seq, self.last_ts, self.finished = clock, 0, None, False
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.file = self.path.open("x", encoding="utf-8")
         try:
-            self.emit("run_started", source_ids=source_ids, data_kind=data_kind)
+            self.emit("run_started", source_ids=self.source_ids, data_kind=data_kind)
         except Exception:
             self.file.close()
             raise

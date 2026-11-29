@@ -7,6 +7,7 @@ import os
 import platform
 import secrets
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,6 +18,8 @@ import torchvision
 from torch.nn import functional as F
 from torchvision.datasets import MNIST
 
+from .event_log import EventLog
+from .recording import record_confirmed_step
 from .model import (
     ConvNet, configure_torch, copy_weights, images_and_labels,
     momentum_buffers, tensor_digest,
@@ -145,7 +148,8 @@ def main():
     dataset = MNIST(str(data_root), train=True, download=True)
     args.output.mkdir(parents=True, exist_ok=False)
     config = {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()}
-    config.update({"data_root": str(args.data_root), "dataset": "MNIST/train", "dataset_size": len(dataset),
+    config.update({"run_id": uuid.uuid4().hex,
+                   "data_root": str(data_root), "dataset": "MNIST/train", "dataset_size": len(dataset),
                    "dataset_sha256": tensor_digest({"images": dataset.data, "labels": dataset.targets}),
                    "python": platform.python_version(), "platform": platform.platform(),
                    "ray_version": ray.__version__, "ray_commit": ray.__commit__,
@@ -153,11 +157,14 @@ def main():
                    "numpy": np.__version__, "torch_threads": torch.get_num_threads(),
                    "source_sha256": {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
                                      for path in sorted(Path(__file__).parent.glob("*.py"))},
-                   "started_at": datetime.now(timezone.utc).isoformat()})
+                   "started_at": datetime.now(timezone.utc).isoformat(),
+                   "state_capture": "every confirmed step, before advancing to the next step"})
     (args.output / "config.json").write_text(json.dumps(config, indent=2) + "\n")
     os.environ.setdefault("RAY_USAGE_STATS_ENABLED", "0")
     os.environ.setdefault("RAY_AUTH_TOKEN", secrets.token_urlsafe(32))
     rows = []
+    events = EventLog(args.output / "events.jsonl", run_id=config["run_id"],
+                      source_ids=list(range(args.workers)))
     try:
         ray.init(address="local", num_cpus=args.workers + 1, include_dashboard=False,
                  log_to_driver=False, object_store_memory=128 * 1024 * 1024)
@@ -174,12 +181,20 @@ def main():
                 weights_ref = ray.put(weights)
                 results = ray.get([compute_gradient.remote(weights_ref, source, step, args.seed)
                                    for source in sources], timeout=120)
+                operation_id = f"train-{step}"
+                events.emit("update_attempt", step=step, operation_id=operation_id, attempt=1)
                 update = ray.get(server.apply.remote(step, results), timeout=60)
                 positions = ray.get([source.commit.remote(step) for source in sources], timeout=60)
-                ack_ns = time.perf_counter_ns()
+                confirmation, final = record_confirmed_step(
+                    events, step=step, operation_id=operation_id,
+                    model_version=update["step"], sources=positions,
+                    snapshot=lambda: ray.get(server.snapshot.remote(), timeout=60),
+                )
+                ack_ns = confirmation["ts_ns"]
                 weights = update["weights"]
-                row = {"step": step, "operation_id": f"train-{step}", "attempt": 1,
+                row = {"step": step, "operation_id": operation_id, "attempt": 1,
                        "base_version": step - 1, "result_version": update["step"],
+                       "confirmation_seq": confirmation["seq"], "state_ref": confirmation["state_ref"],
                        "sent_ns": sent_ns, "ack_ns": ack_ns, "duration_ns": ack_ns - sent_ns,
                        "batches": reservations, "sources": positions,
                        "computations": [{key: value for key, value in result.items()
@@ -190,26 +205,33 @@ def main():
                 log.flush()
                 rows.append(row)
                 print(f"step={step} loss={row['mean_loss']:.4f} duration_ms={row['duration_ns']/1e6:.2f}", flush=True)
-        final = ray.get(server.snapshot.remote(), timeout=60)
-        final["sources"] = ray.get([source.snapshot.remote() for source in sources], timeout=60)
         if final["step"] != args.steps or any(source["position"] != args.steps * args.batch_size for source in final["sources"]):
             raise RuntimeError("Final version or data positions do not match the requested run")
         actor_pids = {final["pid"], *(source["pid"] for source in final["sources"])}
         if len(actor_pids) != args.workers + 1 or os.getpid() in actor_pids:
             raise RuntimeError("Expected separate actor processes")
         torch.save(final, args.output / "final-state.pt")
+        durations = np.array([row["duration_ns"] / 1e6 for row in rows])
+        summary = {"status": "completed_pending_independent_verification", "steps": len(rows),
+                   "run_id": config["run_id"], "captured_states": len(rows),
+                   "gradient_computations": args.steps * args.workers,
+                   "p95_step_ms": float(np.quantile(durations, 0.95, method="linear")),
+                   "p99_step_ms": float(np.quantile(durations, 0.99, method="linear")),
+                   "timing_scope": "all pilot steps, including cold worker startup; descriptive only; "
+                                   "per-step state capture occurs after acknowledgement and adds overhead between steps",
+                   "weights_sha256": tensor_digest(final["weights"]),
+                   "momentum_sha256": tensor_digest(final["momentum"]),
+                   "ray_commit": ray.__commit__, "failures_injected": 0}
+        (args.output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        events.emit("run_finished", outcome="completed")
+    except BaseException as error:
+        outcome = "timeout" if isinstance(error, (TimeoutError, ray.exceptions.GetTimeoutError)) else "failed"
+        events.emit("run_finished", outcome=outcome,
+                    error_type=type(error).__name__, error=str(error))
+        raise
     finally:
+        events.close()
         ray.shutdown()
-    durations = np.array([row["duration_ns"] / 1e6 for row in rows])
-    summary = {"status": "completed_pending_independent_verification", "steps": len(rows),
-               "gradient_computations": args.steps * args.workers,
-               "p95_step_ms": float(np.quantile(durations, 0.95, method="linear")),
-               "p99_step_ms": float(np.quantile(durations, 0.99, method="linear")),
-               "timing_scope": "all pilot steps, including cold worker startup; descriptive only",
-               "weights_sha256": tensor_digest(final["weights"]),
-               "momentum_sha256": tensor_digest(final["momentum"]),
-               "ray_commit": ray.__commit__, "failures_injected": 0}
-    (args.output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(f"Run saved: {args.output}; verify with: python -m ray_ps.verify --run-dir {args.output}")
 
 
