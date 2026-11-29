@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "run_id": "synthetic-lost-reply",
+  "events_sha256": "cf7256cd1d567588e378dca81a7bc497d02cdf1af31f4259732cf6e226e445df",
+  "checker": "synthetic-format-example-not-a-real-verifier",
+  "checks": [
+    {
+      "confirmation_seq": 9,
+      "state_ref": "synthetic-state-10",
+      "passed": true
+    },
+    {
+      "confirmation_seq": 11,
+      "state_ref": "synthetic-state-11",
+      "passed": true
+    }
+  ]
+}
