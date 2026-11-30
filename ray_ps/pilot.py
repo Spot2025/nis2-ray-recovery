@@ -19,10 +19,10 @@ from torch.nn import functional as F
 from torchvision.datasets import MNIST
 
 from .event_log import EventLog
+from .parameter_server import ParameterServerState
 from .recording import record_confirmed_step
 from .model import (
-    ConvNet, configure_torch, copy_weights, images_and_labels,
-    momentum_buffers, tensor_digest,
+    ConvNet, configure_torch, images_and_labels, tensor_digest,
 )
 
 TARGET_RAY_COMMIT = "2ff4d94078ee94b3c9e6e4552ad84f78bad7f75f"
@@ -98,31 +98,8 @@ def compute_gradient(weights, source, step, seed):
 
 
 @ray.remote(num_cpus=1, max_restarts=0, max_task_retries=0)
-class ParameterServer:
-    def __init__(self, seed, learning_rate, momentum, workers):
-        configure_torch(seed)
-        self.model = ConvNet()
-        self.optimizer = torch.optim.SGD(self.model.parameters(), lr=learning_rate, momentum=momentum)
-        self.step, self.workers = 0, workers
-
-    def apply(self, step, results):
-        if step != self.step + 1 or len(results) != self.workers:
-            raise ValueError("Unexpected step or number of gradients")
-        results = sorted(results, key=lambda result: result["batch"]["shard"])
-        if [result["batch"]["shard"] for result in results] != list(range(self.workers)):
-            raise ValueError("Missing or duplicate shard")
-        if any(result["step"] != step or result["base_version"] != self.step for result in results):
-            raise ValueError("Stale gradient")
-        self.optimizer.zero_grad(set_to_none=True)
-        for name, parameter in self.model.named_parameters():
-            parameter.grad = torch.stack([result["gradients"][name] for result in results]).mean(0)
-        self.optimizer.step()
-        self.step = step
-        return {"step": self.step, "weights": copy_weights(self.model)}
-
-    def snapshot(self):
-        return {"step": self.step, "weights": copy_weights(self.model),
-                "momentum": momentum_buffers(self.model, self.optimizer), "pid": os.getpid()}
+class ParameterServer(ParameterServerState):
+    """Ray-обёртка с checkpoint/replay; управляемый сбой добавляется отдельно."""
 
 
 def main():
@@ -133,6 +110,8 @@ def main():
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--learning-rate", type=float, default=0.01)
     parser.add_argument("--momentum", type=float, default=0.9)
+    parser.add_argument("--checkpoint-interval", type=int, default=0,
+                        help="Save recovery checkpoint every N applied steps; 0 disables storage")
     parser.add_argument("--data-root", type=Path, default=Path("runs/data"))
     parser.add_argument("--output", type=Path, required=True, help="New directory for this run")
     parser.add_argument("--allow-other-ray", action="store_true", help="Development only; recorded in report")
@@ -141,6 +120,8 @@ def main():
         parser.error("steps/batch-size must be positive; workers must be in 1..16")
     if args.learning_rate <= 0 or not 0 < args.momentum < 1:
         parser.error("learning-rate must be positive; momentum must be in (0, 1)")
+    if args.checkpoint_interval < 0:
+        parser.error("checkpoint-interval must be nonnegative")
     if ray.__commit__ != TARGET_RAY_COMMIT and not args.allow_other_ray:
         parser.error(f"Expected Ray commit {TARGET_RAY_COMMIT}; got {ray.__commit__}")
     configure_torch(args.seed)
@@ -168,7 +149,11 @@ def main():
     try:
         ray.init(address="local", num_cpus=args.workers + 1, include_dashboard=False,
                  log_to_driver=False, object_store_memory=128 * 1024 * 1024)
-        server = ParameterServer.remote(args.seed, args.learning_rate, args.momentum, args.workers)
+        server = ParameterServer.remote(
+            args.seed, args.learning_rate, args.momentum, args.workers,
+            recovery_dir=str((args.output / "recovery").resolve()) if args.checkpoint_interval else None,
+            checkpoint_interval=args.checkpoint_interval or 4,
+        )
         sources = [DataShard.remote(str(data_root), shard, args.workers, args.batch_size, args.seed)
                    for shard in range(args.workers)]
         initial = ray.get(server.snapshot.remote(), timeout=120)
@@ -183,7 +168,7 @@ def main():
                                    for source in sources], timeout=120)
                 operation_id = f"train-{step}"
                 events.emit("update_attempt", step=step, operation_id=operation_id, attempt=1)
-                update = ray.get(server.apply.remote(step, results), timeout=60)
+                update = ray.get(server.apply.remote(operation_id, step, results), timeout=60)
                 positions = ray.get([source.commit.remote(step) for source in sources], timeout=60)
                 confirmation, final = record_confirmed_step(
                     events, step=step, operation_id=operation_id,
