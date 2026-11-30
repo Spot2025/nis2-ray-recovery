@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "run_id": "a1ac41e800464d0bbaba8e6a0e6ef29a",
+  "data_kind": "observed",
+  "events_sha256": "2d183334248ac14df26d91d530c7ae1b5c0c7b7333deed97e488919bd03610f7",
+  "status": "unverified",
+  "reason": "first_post_fault_step_not_verified",
+  "recovery_ms": null,
+  "actor_ready_ms": 1856.851844,
+  "next_new_step_ms": null,
+  "confirmed_step": null,
+  "confirmation_seq": null,
+  "fault_step": 10,
+  "observed_update_attempts": 12,
+  "observed_repeated_update_attempts": 1,
+  "observed_deduplicated_requests": 1,
+  "observed_replayed_updates": 2,
+  "verified_confirmations": 0,
+  "unverified_confirmations": 11,
+  "scope": "Recovery timing only; measured is not a verdict on the full experiment"
+}
