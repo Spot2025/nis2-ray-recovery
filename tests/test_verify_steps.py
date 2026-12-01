@@ -12,6 +12,7 @@ import torch
 
 from ray_ps.metrics import analyze
 from ray_ps.verify_steps import verify_steps
+from ray_ps.verification_audit import audit_case
 
 
 @unittest.skipUnless(os.environ.get("RAY_RECOVERY_RUN_DIR"), "Set RAY_RECOVERY_RUN_DIR to a completed crash run")
@@ -19,6 +20,7 @@ class StepVerificationTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(os.environ["RAY_RECOVERY_RUN_DIR"]).resolve()
         self.config = json.loads((self.root / "config.json").read_text())
+        self.data_root = os.environ.get("RAY_RECOVERY_DATA_ROOT")
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.copy = Path(self.directory.name)
@@ -32,7 +34,7 @@ class StepVerificationTests(unittest.TestCase):
         self.proof = self.copy / "checks.json"
 
     def test_correct_snapshots_produce_measured_recovery(self):
-        report = verify_steps(self.copy, self.proof)
+        report = verify_steps(self.copy, self.proof, data_root=self.data_root)
         self.assertEqual([check["passed"] for check in report["checks"]], [True, True])
         metrics = analyze(self.copy / "events.jsonl", self.proof)
         self.assertEqual(metrics["status"], "measured")
@@ -44,7 +46,7 @@ class StepVerificationTests(unittest.TestCase):
         state = torch.load(self.snapshot, weights_only=True)
         next(iter(state["momentum"].values())).reshape(-1)[0] += 1
         torch.save(state, self.snapshot)
-        report = verify_steps(self.copy, self.proof)
+        report = verify_steps(self.copy, self.proof, data_root=self.data_root)
         self.assertEqual([check["passed"] for check in report["checks"]], [False, True])
         self.assertEqual(report["checks"][0]["diagnostics"]["error_type"], "AssertionError")
         metrics = analyze(self.copy / "events.jsonl", self.proof)
@@ -56,9 +58,31 @@ class StepVerificationTests(unittest.TestCase):
         state = torch.load(self.snapshot, weights_only=True)
         state["confirmation_seq"] += 1
         torch.save(state, self.snapshot)
-        report = verify_steps(self.copy, self.proof)
+        report = verify_steps(self.copy, self.proof, data_root=self.data_root)
         self.assertFalse(report["checks"][0]["passed"])
         self.assertEqual(report["checks"][0]["diagnostics"]["error_type"], "ValueError")
+
+    def _check_both_steps(self, corruption):
+        for step in (self.config["crash_step"], self.config["crash_step"] + 1):
+            with self.subTest(corruption=corruption, step=step):
+                result = audit_case(self.root, self.copy / f"audit-{corruption}-{step}",
+                                    data_root=self.data_root, corruption=corruption, step=step)
+                self.assertTrue(result["case_passed"])
+                self.assertEqual(result["actual_checks"],
+                                 [number != step for number in (self.config["crash_step"], self.config["crash_step"] + 1)])
+                self.assertTrue(result["original_inputs_unchanged"])
+
+    def test_wrong_weights_are_rejected_even_with_matching_manifest_hash(self):
+        self._check_both_steps("weights")
+
+    def test_wrong_momentum_is_rejected_at_each_critical_step(self):
+        self._check_both_steps("momentum")
+
+    def test_consistently_wrong_source_position_is_rejected_by_reference(self):
+        self._check_both_steps("position")
+
+    def test_wrong_snapshot_version_is_rejected_at_each_critical_step(self):
+        self._check_both_steps("version")
 
 
 if __name__ == "__main__":
