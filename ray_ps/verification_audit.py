@@ -13,7 +13,7 @@ import numpy as np
 import torch
 import torchvision
 
-from .metrics import analyze, load_journal, markdown_table
+from .metrics import analyze, load_journal
 from .model import tensor_digest
 from .verify_steps import verify_steps
 
@@ -101,11 +101,8 @@ def audit_case(run_dir, output, *, data_root=None, corruption=None, step=None):
                                  for source in state["sources"]],
                              "weights_sha256": tensor_digest(state["weights"]),
                              "momentum_sha256": tensor_digest(state["momentum"])})
-        shutil.copyfile(copy / "events.jsonl", output / "events.jsonl")
         report = verify_steps(copy, output / "step-verification.json", data_root=data_root)
-        metrics = analyze(output / "events.jsonl", output / "step-verification.json")
-        _write_json(output / "metrics.json", metrics)
-        (output / "metrics.md").write_text(markdown_table(metrics))
+        metrics = analyze(copy / "events.jsonl", output / "step-verification.json")
 
     expected = [number != step if corruption else True for number in steps]
     actual = [check["passed"] for check in report["checks"]]
@@ -130,9 +127,10 @@ def audit_case(run_dir, output, *, data_root=None, corruption=None, step=None):
               "observed_states": observed,
               "checked_steps": list(steps), "expected_checks": expected,
               "actual_checks": actual, "error_type": error,
+              "verification": report, "metrics": metrics,
               "metrics_status": metrics["status"], "original_inputs_unchanged": unchanged}
-    _write_json(output / "case.json", result)
     if not result["case_passed"]:
+        _write_json(output / "case.json", result)
         raise AssertionError(f"Unexpected audit result; see {output / 'case.json'}")
     return result
 
@@ -147,23 +145,39 @@ def main():
         parser.error("output must be outside the original run directory")
     args.output.mkdir(parents=True, exist_ok=False)
     config = json.loads((args.run_dir / "config.json").read_text())
-    cases = {"positive": audit_case(args.run_dir, args.output / "positive", data_root=args.data_root)}
-    for kind in ("weights", "momentum", "position", "version"):
-        for step in (config["crash_step"], config["crash_step"] + 1):
-            name = f"{kind}-{step}"
-            cases[name] = audit_case(args.run_dir, args.output / name, data_root=args.data_root,
-                                     corruption=kind, step=step)
-            print(f"PASS {name}: corrupted step rejected, other step accepted", flush=True)
+    negative_cases = {}
+    with tempfile.TemporaryDirectory(prefix="verification-reports-") as directory:
+        temporary = Path(directory)
+        positive = audit_case(args.run_dir, temporary / "positive", data_root=args.data_root)
+        # Preserve the standard write_verification output for the original journal.
+        shutil.copyfile(temporary / "positive/step-verification.json",
+                        args.output / "step-verification.json")
+        _write_json(args.output / "metrics.json", positive["metrics"])
+        for kind in ("weights", "momentum", "position", "version"):
+            for step in (config["crash_step"], config["crash_step"] + 1):
+                name = f"{kind}-{step}"
+                case = audit_case(args.run_dir, temporary / name, data_root=args.data_root,
+                                  corruption=kind, step=step)
+                negative_cases[name] = {key: case[key] for key in (
+                    "mutation", "synthetic_corruption", "case_passed", "actual_checks",
+                    "verification", "original_inputs_unchanged")}
+                negative_cases[name]["metrics"] = {key: case["metrics"][key] for key in (
+                    "status", "recovery_ms", "next_new_step_ms")}
+                print(f"PASS {name}: corrupted step rejected, other step accepted", flush=True)
     code_hashes = {name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
                    for name in ("verification_audit.py", "verify_steps.py", "verify.py", "model.py", "metrics.py", "event_log.py")}
-    _write_json(args.output / "summary.json", {
-        "status": "passed", "cases": cases, "checker_source_sha256": code_hashes,
+    _write_json(args.output / "audit.json", {
+        "schema_version": 1, "status": "passed", "case_count": 1 + len(negative_cases),
+        "source_run_id": config["run_id"], "source_sha256": positive["source_sha256"],
+        "positive": {key: positive[key] for key in (
+            "case_passed", "actual_checks", "observed_states", "original_inputs_unchanged")},
+        "negative_cases": negative_cases, "checker_source_sha256": code_hashes,
         "environment": {"python": platform.python_version(), "platform": platform.platform(),
                         "torch": torch.__version__, "torchvision": torchvision.__version__,
                         "numpy": np.__version__},
         "scope": "Offline verification of published snapshots; no new Ray training or fault run.",
     })
-    print(f"PASS: {len(cases)} audit cases; reports saved to {args.output}")
+    print(f"PASS: {1 + len(negative_cases)} audit cases; reports saved to {args.output}")
 
 
 if __name__ == "__main__":

@@ -69,6 +69,6 @@ test_wrong_snapshot_version_is_rejected_at_each_critical_step (test_verify_steps
 test_wrong_weights_are_rejected_even_with_matching_manifest_hash (test_verify_steps.StepVerificationTests.test_wrong_weights_are_rejected_even_with_matching_manifest_hash) ... ok
 
 ----------------------------------------------------------------------
-Ran 69 tests in 2.057s
+Ran 69 tests in 2.249s
 
 OK
