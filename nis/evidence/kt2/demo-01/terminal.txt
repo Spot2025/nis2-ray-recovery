@@ -1,0 +1,41 @@
+NIS-2 / Team 10 / real recovery demonstration
+$ python -c 'import ray; print('"'"'Ray'"'"', ray.__version__); print('"'"'commit'"'"', ray.__commit__); assert ray.__commit__ == '"'"'2ff4d94078ee94b3c9e6e4552ad84f78bad7f75f'"'"''
+Ray 3.0.0.dev0
+commit 2ff4d94078ee94b3c9e6e4552ad84f78bad7f75f
+[exit 0]
+$ python -m ray_ps.pilot --steps 11 --workers 2 --batch-size 32 --checkpoint-interval 4 --crash-step 10 --data-root runs/data --output runs/recovery-demo-20261201
+Usage stats collection is disabled.
+2026-12-01 11:20:51,371	INFO worker.py:2025 -- Started a local Ray instance.
+step=1 loss=2.3626 duration_ms=1798.27
+step=2 loss=2.3968 duration_ms=9.28
+step=3 loss=2.3269 duration_ms=8.89
+step=4 loss=2.2962 duration_ms=8.64
+step=5 loss=2.2735 duration_ms=8.51
+step=6 loss=2.2355 duration_ms=7.81
+step=7 loss=2.2161 duration_ms=7.53
+step=8 loss=2.1843 duration_ms=7.89
+step=9 loss=2.1296 duration_ms=7.92
+step=10 loss=2.1127 duration_ms=1600.35
+step=11 loss=2.0719 duration_ms=16.36
+Run saved: runs/recovery-demo-20261201; verify with: python -m ray_ps.verify --run-dir runs/recovery-demo-20261201
+[exit 0]
+$ python -m ray_ps.verify_steps --run-dir runs/recovery-demo-20261201 --output runs/recovery-demo-20261201/step-verification.json
+PASS: states/step-000010.pt (confirmation_seq=27)
+PASS: states/step-000011.pt (confirmation_seq=29)
+Verification saved: runs/recovery-demo-20261201/step-verification.json
+[exit 0]
+$ python -m ray_ps.metrics --events runs/recovery-demo-20261201/events.jsonl --verification runs/recovery-demo-20261201/step-verification.json --output runs/recovery-demo-20261201/metrics.json
+| Run | Data | Status | Recovery, ms | Actor ready, ms | Next new step, ms |
+| --- | --- | --- | ---: | ---: | ---: |
+| 9cad11aa2eee47589055acf4a363fc32 | observed | measured | 1589.118 | 1579.948 | 1609.272 |
+[exit 0]
+Run: 9cad11aa2eee47589055acf4a363fc32
+Server PID: 37713 -> 39867
+Loaded checkpoint: 8
+Replayed steps: [9, 10]
+Verified states: 10, 11
+Recovery: 1589.118 ms
+Actor ready: 1579.948 ms
+Next new step: 1609.272 ms
+One observed run; not a performance comparison.
+Demonstration complete.

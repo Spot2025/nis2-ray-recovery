@@ -1,0 +1,7 @@
+{
+  "run_source_commit": "7c642de135c7687d8d0c30944fc557754f9b8f94",
+  "verification_source_commit": "7c642de135c7687d8d0c30944fc557754f9b8f94",
+  "source_hashes": "config.json/source_sha256",
+  "purpose": "separate recorded demonstration run",
+  "original_output_directory": "runs/recovery-demo-20261201"
+}

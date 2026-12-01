@@ -9,11 +9,13 @@
 её результат сверяем с последовательным эталоном. Падение с восстановлением
 проверили на счётчике и в локальном обучении MNIST: сервер восстанавливается
 из checkpoint и журнала, распознаёт повтор запроса и продолжает обучение.
-[Локальный результат КТ-2 на Ray для разработки](nis/evidence/kt2/recovery-dev-01/README.md).
+[КТ2: запуск на назначенной ревизии Ray, проверки и видео](nis/checkpoints/02.md).
+Отдельно сохранён [ранний прогон в WSL](nis/evidence/kt2/recovery-dev-01/README.md).
 
 - [Описание проекта](nis/project.md) — устройство программы и что хотим получить.
 - [План эксперимента](nis/experiment-plan.md) — с чем сравниваем и что измеряем.
 - [КТ1](nis/checkpoints/01.md) — проведённые проверки, результаты и оставшиеся задачи.
+- [КТ2](nis/checkpoints/02.md) — восстановление обучения, измерения и демонстрация.
 - [Код обучения](ray_ps/), [примеры со счётчиком](examples/), [тесты](tests/), [результаты КТ1](nis/evidence/kt1/).
 
 ## Запуск
@@ -152,7 +154,7 @@ checkpoint → вернуть ответ. Сохранение использу�
 
 При загрузке проверяется весь сохранённый журнал, но SGD выполняется только
 для записей после версии checkpoint. `recovery_status()` возвращает загруженную
-версию и фактически проигранные ID; позже координатор перенесёт эти сведения
+версию и фактически проигранные ID; координатор переносит эти сведения
 в `EventLog`. Прямой записи событий измерений из сервера нет.
 
 Чтобы включить сохранение в обычном обучении без сбоя:
@@ -174,15 +176,17 @@ python -m ray_ps.verify --run-dir runs/ps-storage-01
 
 ### Реальный сбой после применения шага 10
 
-В окружении разработки WSL (для назначенной ревизии уберите `--allow-other-ray`):
+В окружении назначенной ревизии Ray, после подготовки среды выше:
 
 ```bash
 python -m ray_ps.pilot --steps 11 --workers 2 --batch-size 32 \
-  --checkpoint-interval 4 --crash-step 10 --allow-other-ray --output runs/recovery-01
-python -m ray_ps.verify --run-dir runs/recovery-01
+  --checkpoint-interval 4 --crash-step 10 --output runs/recovery-01
+python -m ray_ps.verify_steps --run-dir runs/recovery-01 \
+  --output runs/recovery-01/step-verification.json
 RAY_RECOVERY_RUN_DIR=runs/recovery-01 python -m unittest discover -s tests -v
 python -m ray_ps.metrics --events runs/recovery-01/events.jsonl \
-  --output runs/recovery-01/metrics-unverified.json
+  --verification runs/recovery-01/step-verification.json \
+  --output runs/recovery-01/metrics.json > runs/recovery-01/metrics.md
 ```
 
 Для повторного прогона нужен новый каталог. `--crash-step` требует включённых
@@ -214,13 +218,26 @@ checkpoint 8 и replay 9–10. По полученному отчёту запи
 и оба снимка существующим последовательным проверяющим кодом на префиксах
 из 10 и 11 шагов. Без переменной окружения этот тест пропускается.
 
-`verify` отдельно проверяет итоговый шаг 11. Он не создаёт командный
-`step-verification.json`. Пока такого файла нет, последняя команда выше
-ожидаемо возвращает код `1`, статус `unverified`, `recovery_ms=null` и
-`next_new_step_ms=null`; готовность актора измеряется отдельно. После интеграции
-проверки Максима передайте `--verification runs/recovery-01/step-verification.json`
-и новый `--output` обработчику метрик. Этот локальный запуск выполнен на
-Ray 2.59.0, а не на ревизии для сдачи.
+`verify_steps` использует существующий независимый `verify` дважды: на префиксе
+из 10 шагов со снимком 10 и на префиксе из 11 шагов со снимком 11. Он проверяет
+связь снимков с событиями/манифестом и пишет `step-verification.json` через
+`write_verification`. В тестах намеренно повреждается momentum в копии снимка:
+проверка должна отказать, а метрика восстановления остаться пустой.
+Без `--verification` обработчик метрик по-прежнему выдаёт `unverified` и код `1`.
+
+Проверка уже опубликованных данных, без нового сбоя (MNIST должен быть скачан):
+
+```bash
+python -m ray_ps.verify_steps --run-dir nis/evidence/kt2/recovery-pinned-01 \
+  --data-root runs/data --output runs/rechecked-steps.json
+python -m ray_ps.metrics --events nis/evidence/kt2/recovery-pinned-01/events.jsonl \
+  --verification runs/rechecked-steps.json --output runs/rechecked-metrics.json
+```
+
+Выходные пути должны быть новыми. [Сырые данные и результаты](nis/evidence/kt2/recovery-pinned-01/README.md),
+[30-секундная демонстрация](nis/evidence/kt2/demo-01/README.md).
+В WSL-прогоне разработки использовался `--allow-other-ray`; опубликованные
+запуски `recovery-pinned-01` и `recovery-pinned-demo-01` выполнены без этого флага.
 
 ### Обработка времени восстановления
 
@@ -261,8 +278,8 @@ python -m ray_ps.metrics --events runs/recording-01/events.jsonl
 
 Последняя команда ожидаемо завершится с кодом `1`, причиной
 `no_crash_requested` и пустым временем восстановления: падения в этом запуске
-нет. `verify` проверяет итог обучения. Сценарий падения описан выше;
-командный инструмент проверки отдельных снимков интегрируется отдельно.
+нет. `verify` проверяет итог обучения, а `verify_steps` — два критических
+снимка сценария падения, описанного выше.
 
 Общие функции для подключения частей проекта:
 `ray_ps.recording.record_confirmed_step` записывает подтверждение и снимок;
