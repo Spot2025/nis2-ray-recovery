@@ -1,0 +1,74 @@
+{
+  "case_passed": true,
+  "mutation": {
+    "kind": "position",
+    "step": 11,
+    "shard": 0,
+    "before": 352,
+    "after": 384
+  },
+  "synthetic_corruption": true,
+  "source_run_id": "d58aded8920b4983bc1cb628e076c860",
+  "source_sha256": {
+    "config.json": "e1e62927a356008e4a4006bbe80e218f99901331d7781b3d62f7f9b38b74b541",
+    "events.jsonl": "0123dacf31164942f54edba9d8a84addc10d93e8353cb580dd02d8b977fc6b8d",
+    "steps.jsonl": "b38c79a541523d6051de12fcdea305f618fd71750d8fa8f4af05004220c590e3",
+    "states/step-000010.pt": "786bf0e2b9665f1590f03b5eaef9fdfbd39b76c4cd7c0611462828d6b8ccbfc9",
+    "states/step-000011.pt": "7926de825f3fa24a2b8223ede5cc18969e624dc52700fab4d249ce5916336f43"
+  },
+  "observed_states": [
+    {
+      "expected_step": 10,
+      "actual_step": 10,
+      "operation_id": "train-10",
+      "source_progress": [
+        {
+          "shard": 0,
+          "position": 320,
+          "committed_step": 10
+        },
+        {
+          "shard": 1,
+          "position": 320,
+          "committed_step": 10
+        }
+      ],
+      "weights_sha256": "c293e60f7dd9a6dc7244be078481dec6209036672ec9a80ce411afbd58404c13",
+      "momentum_sha256": "6047b56fd28a374421312b9195ef9470d21f2dc1c5fc4fcc22f13e6037e3c212"
+    },
+    {
+      "expected_step": 11,
+      "actual_step": 11,
+      "operation_id": "train-11",
+      "source_progress": [
+        {
+          "shard": 0,
+          "position": 384,
+          "committed_step": 11
+        },
+        {
+          "shard": 1,
+          "position": 352,
+          "committed_step": 11
+        }
+      ],
+      "weights_sha256": "df2aa0cce82dfd80e837be88ea4ab5691af0707e8e73d6791480ba283938f478",
+      "momentum_sha256": "5199617e7a5b7d3debd772849b7d44a13ef48e29afb16471d4618e18bcf842d5"
+    }
+  ],
+  "checked_steps": [
+    10,
+    11
+  ],
+  "expected_checks": [
+    true,
+    false
+  ],
+  "actual_checks": [
+    true,
+    false
+  ],
+  "error_type": "ValueError",
+  "metrics_status": "verification_failed",
+  "original_inputs_unchanged": true
+}
