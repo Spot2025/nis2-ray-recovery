@@ -7,7 +7,7 @@
   "momentum": 0.9,
   "checkpoint_interval": 4,
   "crash_step": 10,
-  "data_root": "/home/adam/nis2-ray-recovery/runs/data",
+  "data_root": "runs/data",
   "output": "runs/recovery-01",
   "allow_other_ray": true,
   "run_id": "a1ac41e800464d0bbaba8e6a0e6ef29a",

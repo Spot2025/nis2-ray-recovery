@@ -7,7 +7,7 @@
   "momentum": 0.9,
   "checkpoint_interval": 4,
   "crash_step": 10,
-  "data_root": "/Users/spotivan/Documents/ChatGPT/\u041d\u0418\u0421/runs/data",
+  "data_root": "runs/data",
   "output": "runs/recovery-pinned-20261201",
   "allow_other_ray": false,
   "run_id": "d58aded8920b4983bc1cb628e076c860",

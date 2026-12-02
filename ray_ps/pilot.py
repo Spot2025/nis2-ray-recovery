@@ -158,7 +158,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     config = {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()}
     config.update({"run_id": uuid.uuid4().hex,
-                   "data_root": str(data_root), "dataset": "MNIST/train", "dataset_size": len(dataset),
+                   "data_root": str(args.data_root), "dataset": "MNIST/train", "dataset_size": len(dataset),
                    "dataset_sha256": tensor_digest({"images": dataset.data, "labels": dataset.targets}),
                    "python": platform.python_version(), "platform": platform.platform(),
                    "ray_version": ray.__version__, "ray_commit": ray.__commit__,
