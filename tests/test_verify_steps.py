@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -82,6 +84,23 @@ class StepVerificationTests(unittest.TestCase):
         self.assertEqual(metrics["status"], "verification_failed")
         self.assertIsNone(metrics["recovery_ms"])
         self.assertIsNone(metrics["next_new_step_ms"])
+
+    def test_cli_keeps_failed_case_after_temporary_directory_cleanup(self):
+        output = self.copy / "failed-audit"
+        process = subprocess.run([
+            sys.executable, "-m", "ray_ps.verification_audit",
+            "--run-dir", str(self.root), "--data-root", str(self.copy / "missing-data"),
+            "--output", str(output),
+        ], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
+        self.assertNotEqual(process.returncode, 0)
+        diagnostic = output / "failed-case.json"
+        self.assertTrue(diagnostic.is_file(), process.stderr)
+        report = json.loads(diagnostic.read_text())
+        self.assertFalse(report["case_passed"])
+        self.assertEqual(report["actual_checks"], [False, False])
+        self.assertEqual(report["metrics_status"], "verification_failed")
+        self.assertIn(str(diagnostic), process.stderr.splitlines()[-1])
+        self.assertFalse((output / "audit.json").exists())
 
     def _check_both_steps(self, corruption):
         for step in (self.config["crash_step"], self.config["crash_step"] + 1):

@@ -28,12 +28,14 @@ def _write_rows(path, rows):
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
 
 
-def audit_case(run_dir, output, *, data_root=None, corruption=None, step=None):
+def audit_case(run_dir, output, *, data_root=None, corruption=None, step=None,
+               failure_output=None):
     """Run the real reference on copies; keep original input hashes and reports.
 
     For weights/position, also change the matching journal/manifest fields so
     rejection cannot rely only on inconsistent copies or an old weight hash.
     A version corruption intentionally tests snapshot-to-confirmation identity.
+    failure_output keeps diagnostics outside temporary report directories.
     """
     root, output = Path(run_dir).resolve(), Path(output).resolve()
     if output.is_relative_to(root):
@@ -130,8 +132,9 @@ def audit_case(run_dir, output, *, data_root=None, corruption=None, step=None):
               "verification": report, "metrics": metrics,
               "metrics_status": metrics["status"], "original_inputs_unchanged": unchanged}
     if not result["case_passed"]:
-        _write_json(output / "case.json", result)
-        raise AssertionError(f"Unexpected audit result; see {output / 'case.json'}")
+        failure_path = Path(failure_output) if failure_output is not None else output / "case.json"
+        _write_json(failure_path, result)
+        raise AssertionError(f"Unexpected audit result; see {failure_path}")
     return result
 
 
@@ -148,7 +151,8 @@ def main():
     negative_cases = {}
     with tempfile.TemporaryDirectory(prefix="verification-reports-") as directory:
         temporary = Path(directory)
-        positive = audit_case(args.run_dir, temporary / "positive", data_root=args.data_root)
+        positive = audit_case(args.run_dir, temporary / "positive", data_root=args.data_root,
+                              failure_output=args.output / "failed-case.json")
         # Preserve the standard write_verification output for the original journal.
         shutil.copyfile(temporary / "positive/step-verification.json",
                         args.output / "step-verification.json")
@@ -157,7 +161,8 @@ def main():
             for step in (config["crash_step"], config["crash_step"] + 1):
                 name = f"{kind}-{step}"
                 case = audit_case(args.run_dir, temporary / name, data_root=args.data_root,
-                                  corruption=kind, step=step)
+                                  corruption=kind, step=step,
+                                  failure_output=args.output / "failed-case.json")
                 negative_cases[name] = {key: case[key] for key in (
                     "mutation", "synthetic_corruption", "case_passed", "actual_checks",
                     "verification", "original_inputs_unchanged")}
