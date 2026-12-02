@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "reference": "sequential combined-batch SGD with momentum",
+  "steps": 11,
+  "missing_or_duplicate_step_ids": 0,
+  "weights_max_abs_error": 2.9802322387695312e-08,
+  "momentum_max_abs_error": 2.980232238769531e-07,
+  "atol": 1e-06,
+  "rtol": 1e-05,
+  "ray_commit_of_pilot": "dd83c3a703a5422d0b47f142cb380c6330817608",
+  "limitations": "Final state only; shared model/math library; same host/library versions"
+}

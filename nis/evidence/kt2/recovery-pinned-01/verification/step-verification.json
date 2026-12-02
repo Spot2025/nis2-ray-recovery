@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "run_id": "d58aded8920b4983bc1cb628e076c860",
+  "events_sha256": "0123dacf31164942f54edba9d8a84addc10d93e8353cb580dd02d8b977fc6b8d",
+  "checker": "ray_ps.verify_steps/v1+verify;code_sha256=0cf63098f6fb69ef8925d23d024f7545a6e66ba06eb7d0fbe066d1f26f3459b2",
+  "checks": [
+    {
+      "confirmation_seq": 27,
+      "state_ref": "states/step-000010.pt",
+      "passed": true,
+      "diagnostics": {
+        "scope": "Independent combined-batch SGD for this prefix, plus event/state/manifest identity",
+        "state_sha256": "786bf0e2b9665f1590f03b5eaef9fdfbd39b76c4cd7c0611462828d6b8ccbfc9",
+        "reference_result": {
+          "status": "passed",
+          "reference": "sequential combined-batch SGD with momentum",
+          "steps": 10,
+          "missing_or_duplicate_step_ids": 0,
+          "weights_max_abs_error": 2.9802322387695312e-08,
+          "momentum_max_abs_error": 2.2351741790771484e-07,
+          "atol": 1e-06,
+          "rtol": 1e-05,
+          "ray_commit_of_pilot": "2ff4d94078ee94b3c9e6e4552ad84f78bad7f75f",
+          "limitations": "Final state only; shared model/math library; same host/library versions"
+        }
+      }
+    },
+    {
+      "confirmation_seq": 29,
+      "state_ref": "states/step-000011.pt",
+      "passed": true,
+      "diagnostics": {
+        "scope": "Independent combined-batch SGD for this prefix, plus event/state/manifest identity",
+        "state_sha256": "7926de825f3fa24a2b8223ede5cc18969e624dc52700fab4d249ce5916336f43",
+        "reference_result": {
+          "status": "passed",
+          "reference": "sequential combined-batch SGD with momentum",
+          "steps": 11,
+          "missing_or_duplicate_step_ids": 0,
+          "weights_max_abs_error": 2.9802322387695312e-08,
+          "momentum_max_abs_error": 3.129243850708008e-07,
+          "atol": 1e-06,
+          "rtol": 1e-05,
+          "ray_commit_of_pilot": "2ff4d94078ee94b3c9e6e4552ad84f78bad7f75f",
+          "limitations": "Final state only; shared model/math library; same host/library versions"
+        }
+      }
+    }
+  ]
+}

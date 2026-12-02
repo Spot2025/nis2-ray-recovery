@@ -1,0 +1,48 @@
+{
+  "status": "completed_pending_independent_verification",
+  "steps": 11,
+  "run_id": "d58aded8920b4983bc1cb628e076c860",
+  "captured_states": 11,
+  "gradient_computations": 22,
+  "p95_step_ms": 1847.2552295,
+  "p99_step_ms": 2096.9500459000005,
+  "timing_scope": "all pilot steps, including cold worker startup; descriptive only; per-step state capture occurs after acknowledgement and adds overhead between steps",
+  "weights_sha256": "df2aa0cce82dfd80e837be88ea4ab5691af0707e8e73d6791480ba283938f478",
+  "momentum_sha256": "5199617e7a5b7d3debd772849b7d44a13ef48e29afb16471d4618e18bcf842d5",
+  "ray_commit": "2ff4d94078ee94b3c9e6e4552ad84f78bad7f75f",
+  "failures_injected": 1,
+  "parameter_server_initial_pid": 33039,
+  "parameter_server_final_pid": 33069,
+  "source_initial_pids": {
+    "0": 33037,
+    "1": 33038
+  },
+  "recovery": {
+    "fault_id": "ps-step-10",
+    "before_crash": {
+      "step": 10,
+      "operation_id": "train-10",
+      "model_version": 10,
+      "pid": 33039,
+      "weights_sha256": "c293e60f7dd9a6dc7244be078481dec6209036672ec9a80ce411afbd58404c13",
+      "momentum_sha256": "6047b56fd28a374421312b9195ef9470d21f2dc1c5fc4fcc22f13e6037e3c212"
+    },
+    "after_restart": {
+      "enabled": true,
+      "pid": 33069,
+      "step": 10,
+      "loaded_checkpoint_step": 8,
+      "replayed_updates": [
+        {
+          "step": 9,
+          "operation_id": "train-9"
+        },
+        {
+          "step": 10,
+          "operation_id": "train-10"
+        }
+      ],
+      "needs_restore": false
+    }
+  }
+}

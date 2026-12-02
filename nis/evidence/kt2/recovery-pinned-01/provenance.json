@@ -1,0 +1,7 @@
+{
+  "run_source_commit": "c11e54ee8b764e5ab0a0f8ab6c0ac78920538ea1",
+  "verification_source_commit": "7c642de135c7687d8d0c30944fc557754f9b8f94",
+  "source_hashes": "config.json/source_sha256",
+  "purpose": "primary recovery measurement",
+  "original_output_directory": "runs/recovery-pinned-20261201"
+}

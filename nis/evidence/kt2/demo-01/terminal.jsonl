@@ -1,0 +1,33 @@
+{"t": 0.0002810419537127018, "kind": "start", "text": "NIS-2 / Team 10 / real recovery demonstration\n", "started_at": "2026-12-01T08:20:43.410270+00:00"}
+{"t": 0.00036454200744628906, "kind": "command", "text": "$ python -c 'import ray; print('\"'\"'Ray'\"'\"', ray.__version__); print('\"'\"'commit'\"'\"', ray.__commit__); assert ray.__commit__ == '\"'\"'2ff4d94078ee94b3c9e6e4552ad84f78bad7f75f'\"'\"''\n", "title": "Проверка среды"}
+{"t": 0.6359824169194326, "kind": "output", "text": "Ray 3.0.0.dev0\n"}
+{"t": 0.636064708000049, "kind": "output", "text": "commit 2ff4d94078ee94b3c9e6e4552ad84f78bad7f75f\n"}
+{"t": 0.6784656249219552, "kind": "exit", "text": "[exit 0]\n"}
+{"t": 2.684180291951634, "kind": "command", "text": "$ python -m ray_ps.pilot --steps 11 --workers 2 --batch-size 32 --checkpoint-interval 4 --crash-step 10 --data-root runs/data --output runs/recovery-demo-20261201\n", "title": "Обучение, падение и восстановление"}
+{"t": 5.580155291943811, "kind": "output", "text": "Usage stats collection is disabled.\n"}
+{"t": 7.961977957980707, "kind": "output", "text": "2026-12-01 11:20:51,371\tINFO worker.py:2025 -- Started a local Ray instance.\n"}
+{"t": 11.879311874974519, "kind": "output", "text": "step=1 loss=2.3626 duration_ms=1798.27\n"}
+{"t": 11.890121166943572, "kind": "output", "text": "step=2 loss=2.3968 duration_ms=9.28\n"}
+{"t": 11.900473207933828, "kind": "output", "text": "step=3 loss=2.3269 duration_ms=8.89\n"}
+{"t": 11.910432707984, "kind": "output", "text": "step=4 loss=2.2962 duration_ms=8.64\n"}
+{"t": 11.920256207929924, "kind": "output", "text": "step=5 loss=2.2735 duration_ms=8.51\n"}
+{"t": 11.92947591689881, "kind": "output", "text": "step=6 loss=2.2355 duration_ms=7.81\n"}
+{"t": 11.938260541995987, "kind": "output", "text": "step=7 loss=2.2161 duration_ms=7.53\n"}
+{"t": 11.94744020793587, "kind": "output", "text": "step=8 loss=2.1843 duration_ms=7.89\n"}
+{"t": 11.956662082928233, "kind": "output", "text": "step=9 loss=2.1296 duration_ms=7.92\n"}
+{"t": 13.560827957931906, "kind": "output", "text": "step=10 loss=2.1127 duration_ms=1600.35\n"}
+{"t": 13.579513457952999, "kind": "output", "text": "step=11 loss=2.0719 duration_ms=16.36\n"}
+{"t": 14.97135454195086, "kind": "output", "text": "Run saved: runs/recovery-demo-20261201; verify with: python -m ray_ps.verify --run-dir runs/recovery-demo-20261201\n"}
+{"t": 15.36071899998933, "kind": "exit", "text": "[exit 0]\n"}
+{"t": 17.364534666994587, "kind": "command", "text": "$ python -m ray_ps.verify_steps --run-dir runs/recovery-demo-20261201 --output runs/recovery-demo-20261201/step-verification.json\n", "title": "Независимая проверка шагов 10 и 11"}
+{"t": 18.68324862490408, "kind": "output", "text": "PASS: states/step-000010.pt (confirmation_seq=27)\n"}
+{"t": 18.683319250005297, "kind": "output", "text": "PASS: states/step-000011.pt (confirmation_seq=29)\n"}
+{"t": 18.683333291905, "kind": "output", "text": "Verification saved: runs/recovery-demo-20261201/step-verification.json\n"}
+{"t": 18.938370707910508, "kind": "exit", "text": "[exit 0]\n"}
+{"t": 20.943618332967162, "kind": "command", "text": "$ python -m ray_ps.metrics --events runs/recovery-demo-20261201/events.jsonl --verification runs/recovery-demo-20261201/step-verification.json --output runs/recovery-demo-20261201/metrics.json\n", "title": "Расчёт времени восстановления"}
+{"t": 20.99673437490128, "kind": "output", "text": "| Run | Data | Status | Recovery, ms | Actor ready, ms | Next new step, ms |\n"}
+{"t": 20.996827041963115, "kind": "output", "text": "| --- | --- | --- | ---: | ---: | ---: |\n"}
+{"t": 20.99684537493158, "kind": "output", "text": "| 9cad11aa2eee47589055acf4a363fc32 | observed | measured | 1589.118 | 1579.948 | 1609.272 |\n"}
+{"t": 21.00078991695773, "kind": "exit", "text": "[exit 0]\n"}
+{"t": 23.007746207993478, "kind": "summary", "text": "Run: 9cad11aa2eee47589055acf4a363fc32\nServer PID: 37713 -> 39867\nLoaded checkpoint: 8\nReplayed steps: [9, 10]\nVerified states: 10, 11\nRecovery: 1589.118 ms\nActor ready: 1579.948 ms\nNext new step: 1609.272 ms\nOne observed run; not a performance comparison.\n", "title": "Результат записанного запуска"}
+{"t": 30.01142387499567, "kind": "end", "text": "Demonstration complete.\n"}

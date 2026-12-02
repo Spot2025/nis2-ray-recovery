@@ -80,7 +80,7 @@ def _verify(run_dir, data_root=None, atol=1e-6, rtol=1e-5):
               "steps": config["steps"], "missing_or_duplicate_step_ids": 0,
               "weights_max_abs_error": weights_error, "momentum_max_abs_error": momentum_error,
               "atol": atol, "rtol": rtol, "ray_commit_of_pilot": config["ray_commit"],
-              "limitations": "No injected failures; shared model/math library; same host/library versions"}
+              "limitations": "Final state only; shared model/math library; same host/library versions"}
     (run_dir / "verification.json").write_text(json.dumps(report, indent=2) + "\n")
     return report
 
