@@ -60,15 +60,17 @@ test_stale_or_wrong_verification_is_rejected (test_recovery_metrics.RecoveryMetr
 test_timeout_or_truncated_run_has_no_successful_measurement (test_recovery_metrics.RecoveryMetricsTests.test_timeout_or_truncated_run_has_no_successful_measurement) ... ok
 test_two_faults_are_not_silently_combined (test_recovery_metrics.RecoveryMetricsTests.test_two_faults_are_not_silently_combined) ... ok
 test_lost_reply_events_and_both_states_match_sequential_reference (test_recovery_run.RecoveryRunTests.test_lost_reply_events_and_both_states_match_sequential_reference) ... ok
+test_cli_keeps_failed_case_after_temporary_directory_cleanup (test_verify_steps.StepVerificationTests.test_cli_keeps_failed_case_after_temporary_directory_cleanup) ... ok
 test_consistently_wrong_source_position_is_rejected_by_reference (test_verify_steps.StepVerificationTests.test_consistently_wrong_source_position_is_rejected_by_reference) ... ok
 test_correct_snapshots_produce_measured_recovery (test_verify_steps.StepVerificationTests.test_correct_snapshots_produce_measured_recovery) ... ok
 test_corrupted_momentum_is_rejected_without_changing_original (test_verify_steps.StepVerificationTests.test_corrupted_momentum_is_rejected_without_changing_original) ... ok
+test_matching_snapshot_and_event_ids_cannot_disagree_with_manifest (test_verify_steps.StepVerificationTests.test_matching_snapshot_and_event_ids_cannot_disagree_with_manifest) ... ok
 test_snapshot_cannot_claim_another_confirmation (test_verify_steps.StepVerificationTests.test_snapshot_cannot_claim_another_confirmation) ... ok
 test_wrong_momentum_is_rejected_at_each_critical_step (test_verify_steps.StepVerificationTests.test_wrong_momentum_is_rejected_at_each_critical_step) ... ok
 test_wrong_snapshot_version_is_rejected_at_each_critical_step (test_verify_steps.StepVerificationTests.test_wrong_snapshot_version_is_rejected_at_each_critical_step) ... ok
 test_wrong_weights_are_rejected_even_with_matching_manifest_hash (test_verify_steps.StepVerificationTests.test_wrong_weights_are_rejected_even_with_matching_manifest_hash) ... ok
 
 ----------------------------------------------------------------------
-Ran 69 tests in 2.249s
+Ran 71 tests in 4.008s
 
 OK
