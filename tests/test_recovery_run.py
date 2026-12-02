@@ -61,7 +61,7 @@ class RecoveryRunTests(unittest.TestCase):
                 (prefix / "config.json").write_text(json.dumps({**config, "steps": checked_step}))
                 (prefix / "steps.jsonl").write_text("\n".join(json.dumps(row) for row in rows[:checked_step]) + "\n")
                 shutil.copyfile(state_path, prefix / "final-state.pt")
-                self.assertEqual(verify(prefix)["status"], "passed")
+                self.assertEqual(verify(prefix, data_root=os.environ.get("RAY_RECOVERY_DATA_ROOT"))["status"], "passed")
 
         # This test does not publish the team's independent verification file.
         # Without that file the metrics tool must not claim verified recovery.
