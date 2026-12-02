@@ -38,6 +38,8 @@ def verify_steps(run_dir, output, data_root=None):
             for field in ("run_id", "operation_id"):
                 if state[field] != confirmation[field]:
                     raise ValueError(f"Snapshot {field} differs from confirmation")
+            if state["operation_id"] != row["operation_id"]:
+                raise ValueError("Snapshot operation_id differs from manifest")
             if (state["step"] != step or state["confirmation_seq"] != confirmation["seq"]
                     or row["confirmation_seq"] != confirmation["seq"]
                     or row["state_ref"] != confirmation["state_ref"]

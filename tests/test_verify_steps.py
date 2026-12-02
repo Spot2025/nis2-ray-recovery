@@ -62,6 +62,27 @@ class StepVerificationTests(unittest.TestCase):
         self.assertFalse(report["checks"][0]["passed"])
         self.assertEqual(report["checks"][0]["diagnostics"]["error_type"], "ValueError")
 
+    def test_matching_snapshot_and_event_ids_cannot_disagree_with_manifest(self):
+        step = self.config["crash_step"]
+        other_id = f"different-operation-{step}"
+        events = [json.loads(line) for line in (self.copy / "events.jsonl").read_text().splitlines()]
+        for event in events:
+            if event.get("step") == step and "operation_id" in event:
+                event["operation_id"] = other_id
+        (self.copy / "events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
+        state = torch.load(self.snapshot, weights_only=True)
+        state["operation_id"] = other_id
+        torch.save(state, self.snapshot)
+        # Keep the manifest's original train-N ID while snapshot/event agree.
+        report = verify_steps(self.copy, self.proof, data_root=self.data_root)
+        self.assertEqual([check["passed"] for check in report["checks"]], [False, True])
+        self.assertEqual(report["checks"][0]["diagnostics"]["error"],
+                         "Snapshot operation_id differs from manifest")
+        metrics = analyze(self.copy / "events.jsonl", self.proof)
+        self.assertEqual(metrics["status"], "verification_failed")
+        self.assertIsNone(metrics["recovery_ms"])
+        self.assertIsNone(metrics["next_new_step_ms"])
+
     def _check_both_steps(self, corruption):
         for step in (self.config["crash_step"], self.config["crash_step"] + 1):
             with self.subTest(corruption=corruption, step=step):
